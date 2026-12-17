@@ -112,17 +112,13 @@ def _parse_junit(env, path, qualified=False, nested=False):
     except ET.ParseError as exc:
         log(f"unparseable JUnit report {path}: {exc}")
         return {}, 0
-    if nested:
-        cases = list(root.iter("testcase"))
-    else:
-        suites = [root] if root.tag == "testsuite" else list(root)
-        cases = [tc for suite in suites for tc in suite.findall("testcase")]
-    for tc in cases:
-        outcome = junit_outcome(tc)
-        name = tc.get("name", "")
-        if qualified:
-            name = (tc.get("classname", "") + "." + name).strip(".")
-        outcomes[name] = outcome
+    for suite in root.iter("testsuite"):
+        for tc in suite.findall("testcase"):
+            outcome = junit_outcome(tc)
+            name = tc.get("name", "")
+            if qualified:
+                name = (tc.get("classname", "") + "." + name).strip(".")
+            outcomes[name] = outcome
     return outcomes, len([o for o in outcomes.values() if o != "skipped"])
 
 
