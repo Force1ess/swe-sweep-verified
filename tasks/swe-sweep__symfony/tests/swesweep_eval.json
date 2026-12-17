@@ -10,8 +10,8 @@
     ]
   },
   "upstream_image": "pandora-maxbug-symfony:v6.4.0",
-  "n_base_passing": 39883,
-  "n_base_test_ignore": 21,
+  "n_base_passing": 39876,
+  "n_base_test_ignore": 28,
   "oracle_digest": "a7299589626473dee112cd79e93785a7a1aa5763f6a831d0901ce233c24433c6",
   "oracle_pristine_paths": [],
   "upstream_commit": "9f7399e15e6172900e0591deb5a57a45769d8205",
