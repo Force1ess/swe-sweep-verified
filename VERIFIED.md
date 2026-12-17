@@ -62,6 +62,7 @@ Seven tasks carry runtime Dockerfile / lockfile changes relative to upstream `ma
 
 | Repository | Rebuilt Image? | Subtasks Resolved | `visible_ok` | Regressions | Notes |
 |---|---:|---:|---:|---:|---|
+| `arrow` | No | `47/47` | `true` | `0` | PR `#32` GoogleTest `DISABLED_*` alignment |
 | `aws-cdk` | No | `37/37` | `true` | `0` | PR `#35` duplicate-title Jest alignment |
 | `babel` | No | `31/31` | `true` | `0` | PR `#53` + `#54` exact Jest selection |
 | `clippy` | No | `76/76` | `true` | `0` | PR `#55` must-pass list |
@@ -75,6 +76,7 @@ Seven tasks carry runtime Dockerfile / lockfile changes relative to upstream `ma
 | `gdal` | No | `72/72` | `true` | `0` | PR `#76` `visible_timeout=10800` |
 | `go` | **Yes** (`#57`) | `96/97` | `true` | `0` | PR `#57` pinned `go1.17.5` bootstrap |
 | `go-git` | No | `22/22` | `true` | `0` | PR `#55` + `go.py` `-run ^Test` fix |
+| `godot` | No | `17/17` | `true` | `0` | Offline DNS `[IP] resolve_hostname` alignment |
 | `jest` | No | `20/20` | `true` | `0` | Empty `base_pass` whole-suite guard |
 | `keycloak` | No | `57/57` | `true` | `0` | PR `#54` + `#55` |
 | `modelingtoolkit-jl` | No | `10/10` | `true` | `0` | PR `#53` Julia path slicing |
