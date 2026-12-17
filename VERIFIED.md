@@ -62,6 +62,7 @@ Seven tasks carry runtime Dockerfile / lockfile changes relative to upstream `ma
 
 | Repository | Rebuilt Image? | Subtasks Resolved | `visible_ok` | Regressions | Notes |
 |---|---:|---:|---:|---:|---|
+| `aws-cdk` | No | `37/37` | `true` | `0` | PR `#35` duplicate-title Jest alignment |
 | `babel` | No | `31/31` | `true` | `0` | PR `#53` + `#54` exact Jest selection |
 | `clippy` | No | `76/76` | `true` | `0` | PR `#55` must-pass list |
 | `cvc5` | No | `38/38` | `true` | `0` | PR `#55` must-pass list |
@@ -81,6 +82,7 @@ Seven tasks carry runtime Dockerfile / lockfile changes relative to upstream `ma
 | `netty` | **Yes** (`#55`) | `93/93` | `true` | `0` | PR `#55` `DnsNameResolverTest` + must-pass |
 | `nim` | No | `192/192` | `true` | `0` | PR `#55` testament results + must-pass |
 | `numpy` | No | `130/131` | `true` | `0` | PR `#53` |
+| `opencv` | No | `47/47` | `true` | `0` | PR `#32` GoogleTest `DISABLED_*` alignment |
 | `oxc` | No | `6/6` | `true` | `0` | Empty `base_pass` whole-suite guard |
 | `pulsar` | No | `19/19` | `true` | `0` | PR `#35` TestNG retry self-test alignment |
 | `rails` | No | `138/138` | `true` | `0` | PR `#54` + `#55` (20,279 must-pass) + order-flake fix |
