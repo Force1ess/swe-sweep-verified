@@ -206,3 +206,25 @@ def test_cargo_snapshot_suite_crash_after_passing_test_emits_error():
     )
     assert timed_out is False and outcomes is None
     assert "suite reported an error" in cap["text"]
+
+
+def test_go_suite_gocheck_targeted_run_excludes_example_functions():
+    GoSuite, _ = _load_class("swe-sweep__go-git", "swesweep_eval.eval.suites.concrete.go", "GoSuite")
+    seen_cmds: list[list[str]] = []
+
+    class Env:
+        def execute(self, cmd, **_kwargs):
+            seen_cmds.append(list(cmd))
+            return SimpleNamespace(
+                returncode=0,
+                stdout='{"Action":"pass","Package":"github.com/go-git/go-git/v5","Test":"Test"}\n',
+            )
+
+    suite = GoSuite()
+    suite.check_names = {".": ["TestAddFilenameStartingWithDot"]}
+    outcomes, _n, error, timed_out = suite.run_tests(Env(), "/repo", ["."], [], 30, "1")
+    assert timed_out is False and error is False
+    assert outcomes[".::Test"] == "passed"
+    assert seen_cmds == [
+        ["go", "test", "-json", "-count=1", "-run", "^Test", "-check.f", "^(TestAddFilenameStartingWithDot)$", "."]
+    ]

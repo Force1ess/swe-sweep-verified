@@ -162,7 +162,9 @@ class GoSuite(FullSuite):
                 elif self.check_names.get(pkg):
                     # No `func Test…` was added but gocheck methods were: select those instead of the whole package.
                     # `-check.f` is a test-binary flag, so it goes only to the package the methods were added to.
-                    cmd += ["-check.f", "^(" + "|".join(self.check_names[pkg]) + ")$"]
+                    # Restrict `-run ^Test` so unrelated `Example*` functions (e.g. go-git ExampleClone)
+                    # do not call log.Fatal/os.Exit(1) offline and abort a passing gocheck run.
+                    cmd += ["-run", "^Test", "-check.f", "^(" + "|".join(self.check_names[pkg]) + ")$"]
                 runs = [(cmd + ["."], cwd)]
             for run_cmd, run_cwd in runs:
                 commands.append("cd %s && %s" % (run_cwd, " ".join(run_cmd)))
