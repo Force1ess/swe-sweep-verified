@@ -39,8 +39,15 @@ class ReproductionEvaluationSuite(EvaluationSuite):
         with redirect_stderr(transcript):
             outcomes, _n, error, timed_out = self.suite.run_tests(
                 env, repo, files, names, timeout, jobs)
+        all_errored = bool(outcomes) and all(v == "error" for v in outcomes.values())
+        has_runner_sentinel = any(
+            v == "error"
+            and (k.endswith("::<runner>") or k.endswith("::<build>") or k in ("<runner>", "<build>", "<suite>"))
+            for k, v in (outcomes or {}).items()
+        )
+        incomplete = bool(timed_out) or (bool(error) and (not outcomes or all_errored or has_runner_sentinel))
         text = transcript.getvalue()
-        if error:
+        if incomplete and error and not timed_out:
             text += "\n[reproduction suite reported an error; outcome report is incomplete]\n"
         clipped, truncated = cap.clip(text)
         captured = {
@@ -51,7 +58,7 @@ class ReproductionEvaluationSuite(EvaluationSuite):
             "text": clipped,
             "truncated": truncated,
         }
-        return (None if timed_out or error else outcomes), timed_out, captured
+        return (None if incomplete else outcomes), timed_out, captured
 
     def run_all(self, env, repo, timeout, cap, jobs):
         return self._run(env, repo, None, [], timeout, cap, jobs)

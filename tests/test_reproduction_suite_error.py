@@ -28,31 +28,48 @@ class ReproductionErrorTest(unittest.TestCase):
         )
         return ReproductionEvaluationSuite(suite)
 
-    def test_partial_passing_outcomes_do_not_hide_whole_suite_error(self):
-        suite = self.adapter({"synthetic::first": "passed"}, True)
-        post, timed_out, captured = suite.run_all(None, "/synthetic", 1, OutputCapture(1000, 10000), "1")
-        self.assertIsNone(post)
+    def test_empty_or_all_error_report_fails_closed(self):
+        for bad_outcomes in ({}, {"synthetic::first": "error"}):
+            suite = self.adapter(bad_outcomes, True)
+            post, timed_out, captured = suite.run_all(None, "/synthetic", 1, OutputCapture(1000, 10000), "1")
+            self.assertIsNone(post)
+            self.assertFalse(timed_out)
+            self.assertIn("suite reported an error", captured["text"])
+            result = {"detail": {}}
+            error = grader._compare_visible(post, timed_out, frozenset({"synthetic::first"}), True, result, passed_set)
+            self.assertIn("pristine visible suite", error)
+
+    def test_targeted_run_with_empty_or_all_error_report_cannot_resolve(self):
+        for bad_outcomes in ({}, {"synthetic::first": "error"}):
+            suite = self.adapter(bad_outcomes, True)
+            result = grader._new_subtask_result()
+            grader._run_targets(
+                None,
+                suite,
+                SimpleNamespace(test_timeout=1, repo="/synthetic"),
+                [],
+                [],
+                OutputCapture(1000, 10000),
+                "1",
+                result,
+            )
+            self.assertFalse(result["resolved"])
+            self.assertIn("produced no report", result["detail"]["error"])
+
+    def test_populated_report_with_unrelated_error_entries_is_preserved(self):
+        # Suites such as Jest/JUnit/Agda/Clippy/DMD set error=True whenever any single spec
+        # file or testcase has outcome 'error' (e.g., isomorphic-git's 8 pre-existing ignored
+        # broken spec files alongside 329 passing tests). Preserving non-empty reports lets
+        # base_tests regression checking and declared F2P matching evaluate real outcomes.
+        outcomes = {"synthetic::first": "passed", "broken.spec.js": "error"}
+        suite = self.adapter(outcomes, True)
+        post, timed_out, _captured = suite.run_all(None, "/synthetic", 1, OutputCapture(1000, 10000), "1")
+        self.assertEqual(post, outcomes)
         self.assertFalse(timed_out)
-        self.assertIn("suite reported an error", captured["text"])
         result = {"detail": {}}
         error = grader._compare_visible(post, timed_out, frozenset({"synthetic::first"}), True, result, passed_set)
-        self.assertIn("pristine visible suite", error)
-
-    def test_targeted_run_with_partial_report_and_error_cannot_resolve(self):
-        suite = self.adapter({"synthetic::first": "passed"}, True)
-        result = grader._new_subtask_result()
-        grader._run_targets(
-            None,
-            suite,
-            SimpleNamespace(test_timeout=1, repo="/synthetic"),
-            [],
-            [],
-            OutputCapture(1000, 10000),
-            "1",
-            result,
-        )
-        self.assertFalse(result["resolved"])
-        self.assertIn("produced no report", result["detail"]["error"])
+        self.assertEqual(error, "")
+        self.assertTrue(result["visible_ok"])
 
     def test_normal_outcomes_and_timeout_contract_are_preserved(self):
         for outcomes in ({"synthetic::first": "passed"}, {"synthetic::first": "failed"}):
