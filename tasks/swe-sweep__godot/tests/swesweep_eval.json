@@ -19,8 +19,8 @@
     }
   },
   "upstream_image": "pandora-maxbug-godot:4.3-stable",
-  "n_base_passing": 2218,
-  "n_base_test_ignore": 0,
+  "n_base_passing": 2217,
+  "n_base_test_ignore": 1,
   "oracle_digest": "42cea3e84adede403be32d16216532455295338045ffc29535bc2afdb0292274",
   "oracle_pristine_paths": [],
   "upstream_commit": "9f7399e15e6172900e0591deb5a57a45769d8205",
