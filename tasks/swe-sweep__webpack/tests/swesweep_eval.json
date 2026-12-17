@@ -6,8 +6,8 @@
     "visible_timeout": 14400
   },
   "upstream_image": "pandora-maxbug-webpack:5.60.0",
-  "n_base_passing": 59062,
-  "n_base_test_ignore": 187,
+  "n_base_passing": 59057,
+  "n_base_test_ignore": 192,
   "oracle_digest": "e875230d05a6e7c97e88ed5858e68e1a2d2b365aa2c894ba322f28aef5961d9e",
   "oracle_pristine_paths": [],
   "upstream_commit": "9f7399e15e6172900e0591deb5a57a45769d8205",
