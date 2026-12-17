@@ -1,11 +1,17 @@
 """ClippyUiSuite suite adapter."""
 
+import re
 import subprocess
 
 from ..base import ReproductionSuite
 from ..utils.compiled import _patched_files
 from ..utils.logging import log
 from ..utils.managed import _UI_DIR_RE
+
+# ui_test prints one line per case: "<path>[ (revision `<name>`)] ... ok|FAILED|ignored[ (<reason>)]".
+# Aux-file build lines do not start at column 0 with "tests/", so anchoring on that prefix skips them.
+_UI_CASE_RESULT_RE = re.compile(r"^(?P<name>tests/\S.*?) \.\.\. (?P<status>ok|FAILED|ignored)\b")
+_UI_CASE_STATUS = {"ok": "passed", "FAILED": "failed", "ignored": "skipped"}
 
 class ClippyUiSuite(ReproductionSuite):
     """clippy's ``tests/ui`` corpus, driven by ``ui_test`` through one cargo test target.
@@ -40,6 +46,8 @@ class ClippyUiSuite(ReproductionSuite):
 
     def run_tests(self, env, repo, files, names, timeout, jobs):
         if files is None:
+            # Run the whole corpus once and parse ui_test's per-case lines: one outcome per case (was one aggregate id).
+            # One aggregate id fails on any unrelated failure, which left `passing` empty and caught no regression.
             cmd = ["cargo", "test", "-q", "--test", "compile-test"]
             log("$ " + " ".join(cmd))
             try:
@@ -48,7 +56,17 @@ class ClippyUiSuite(ReproductionSuite):
                 log("cargo test TIMEOUT after %ds" % timeout)
                 return {}, 0, False, True
             log(r.stdout[-1500:])
-            return {"clippy-ui::<suite>": "passed" if r.returncode == 0 else "failed"}, 1, False, False
+            outcomes = {}
+            for line in r.stdout.splitlines():
+                m = _UI_CASE_RESULT_RE.match(line)
+                if m:
+                    outcomes["clippy-ui::" + m.group("name")] = _UI_CASE_STATUS[m.group("status")]
+            if not outcomes:
+                # No case line at all means the crate did not even build far enough for
+                # ui_test to run anything (a real harness/build error, not a test failure).
+                return {}, 0, True, False
+            n = len([o for o in outcomes.values() if o != "skipped"])
+            return outcomes, n, False, False
         outcomes = {}
         had_error = False
         deadline_hit = False

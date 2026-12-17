@@ -119,6 +119,10 @@ RUN gclient sync --no-history --shallow -D
 WORKDIR /dart/sdk
 RUN ./tools/build.py --mode release --arch x64 create_sdk
 
+# analysis_server's integration tests find the SDK two levels above out/ReleaseX64/dart, i.e. out/; without these links
+# they exit 1, which test.py treats as an infrastructure failure that aborts the whole run.
+RUN ln -s ReleaseX64/dart-sdk/lib /dart/sdk/out/lib     && ln -s ReleaseX64/dart-sdk/version /dart/sdk/out/version
+
 CMD ["/dart/sdk/out/ReleaseX64/dart-sdk/bin/dart", "--version"]
 
 # --- SWE-sweep Harbor port: the sandbox idles; the harness execs into it ---
