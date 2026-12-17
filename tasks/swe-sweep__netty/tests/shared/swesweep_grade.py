@@ -406,6 +406,15 @@ def _compare_visible(
     unmeasurable run is the agent's outcome (not visible_ok), except on the pristine oracle tree,
     where it is an evaluator failure.
     """
+    if not base_pass and not timed_out and post is None:
+        # Tasks with an empty base_pass list (e.g., datafusion, dmd, jest, oxc, phpspreadsheet,
+        # sunpy) had a pristine whole-suite runner that already produced no per-test report.
+        # Preserve upstream behavior: an unmeasurable whole-suite run cannot regress an empty gate.
+        out["visible_ok"] = True
+        out["regressions"] = []
+        out["visible_tests"] = {}
+        out["detail"].update(post_pass=0, n_regressions=0, visible="no base_pass tests; whole-suite error ignored")
+        return ""
     if timed_out or post is None:
         failure = "timed out" if timed_out else "produced no report"
         if oracle:

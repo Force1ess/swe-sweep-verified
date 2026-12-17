@@ -71,6 +71,21 @@ class ReproductionErrorTest(unittest.TestCase):
         self.assertEqual(error, "")
         self.assertTrue(result["visible_ok"])
 
+    def test_empty_base_pass_ignores_whole_suite_no_report_but_still_fails_timeout(self):
+        # Tasks without a must-pass list (datafusion, dmd, jest, oxc, phpspreadsheet, sunpy)
+        # already produced no whole-suite report on pristine baseline; PR #30 must not zero them.
+        for oracle in (False, True):
+            result = {"detail": {}}
+            error = grader._compare_visible(None, False, frozenset(), oracle, result, passed_set)
+            self.assertEqual(error, "")
+            self.assertTrue(result["visible_ok"])
+            self.assertEqual(result["regressions"], [])
+        # Timeout still fails closed even when base_pass is empty.
+        result = {"detail": {}}
+        error = grader._compare_visible(None, True, frozenset(), False, result, passed_set)
+        self.assertEqual(error, "")
+        self.assertFalse(result["visible_ok"])
+
     def test_normal_outcomes_and_timeout_contract_are_preserved(self):
         for outcomes in ({"synthetic::first": "passed"}, {"synthetic::first": "failed"}):
             suite = self.adapter(outcomes, False)
