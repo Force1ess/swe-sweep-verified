@@ -119,7 +119,7 @@ def test_touched_files_handles_headerless_binary_rename_empty_and_mode_diffs():
         "diff --git a/tests/empty.txt b/tests/empty.txt\n"
         "new file mode 100644\n"
         "index 0000000..e69de29\n"
-        'diff --git "a/tests/caf\303\251.py" "b/tests/caf\303\251.py"\n'
+        r'diff --git "a/tests/caf\303\251.py" "b/tests/caf\303\251.py"' + "\n"
         "old mode 100644\n"
         "new mode 100755\n"
     )

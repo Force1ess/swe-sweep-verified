@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import sys
@@ -12,11 +13,15 @@ sys.path.insert(0, str(ROOT / "tasks" / "swe-sweep__goawk" / "tests" / "shared")
 
 
 def _load_suite_module(task: str, name: str):
-    path = ROOT / "tasks" / task / "tests" / "shared" / "swesweep_eval" / "eval" / "suites" / "concrete" / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(f"swesweep_eval.eval.suites.concrete.{name}", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    shared = str(ROOT / "tasks" / task / "tests" / "shared")
+    for k in [m for m in list(sys.modules) if m == "swesweep_eval" or m.startswith("swesweep_eval.")]:
+        sys.modules.pop(k, None)
+    sys.path.insert(0, shared)
+    try:
+        return importlib.import_module(f"swesweep_eval.eval.suites.concrete.{name}")
+    finally:
+        if shared in sys.path:
+            sys.path.remove(shared)
 
 
 def test_cargo_rebuilds_a_fixture_target_before_running_it(monkeypatch):

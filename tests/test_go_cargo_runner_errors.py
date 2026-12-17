@@ -122,12 +122,17 @@ def test_cargo_suite_crash_after_passing_test_emits_error():
         def execute(self, _cmd, **_kwargs):
             return SimpleNamespace(returncode=101, stdout=stdout)
 
-    suite = ReproEval(CargoSuite())
-    outcomes, timed_out, _cap = suite.run_selected(Env(), "/repo", [(".", "my_int")], ["test_ok"], 30, _DummyCap(), "1")
+    raw_outcomes, _n, raw_err, raw_to = CargoSuite().run_tests(
+        Env(), "/repo", [(".", "my_int")], ["test_ok"], 30, "1"
+    )
+    assert raw_to is False and raw_err is True
+    assert raw_outcomes["my_int::test_ok"] == "passed"
+    assert any(v == "error" for v in raw_outcomes.values())
 
-    assert timed_out is False
-    assert outcomes["my_int::test_ok"] == "passed"
-    assert any(v == "error" for v in outcomes.values())
+    suite = ReproEval(CargoSuite())
+    outcomes, timed_out, cap = suite.run_selected(Env(), "/repo", [(".", "my_int")], ["test_ok"], 30, _DummyCap(), "1")
+    assert timed_out is False and outcomes is None
+    assert "suite reported an error" in cap["text"]
 
 
 def test_cargo_suite_multi_target_compile_error_preserved_after_passing_target():
@@ -146,14 +151,19 @@ def test_cargo_suite_multi_target_compile_error_preserved_after_passing_target()
             self.idx += 1
             return res
 
+    raw_outcomes, _n, raw_err, raw_to = CargoSuite().run_tests(
+        Env(), "/repo", [(".", "tgt_ok"), (".", "tgt_bad")], [], 30, "1"
+    )
+    assert raw_to is False and raw_err is True
+    assert raw_outcomes["tgt_ok::test_ok"] == "passed"
+    assert raw_outcomes["tgt_bad::<build>"] == "error"
+
     suite = ReproEval(CargoSuite())
-    outcomes, timed_out, _cap = suite.run_selected(
+    outcomes, timed_out, cap = suite.run_selected(
         Env(), "/repo", [(".", "tgt_ok"), (".", "tgt_bad")], [], 30, _DummyCap(), "1"
     )
-
-    assert timed_out is False
-    assert outcomes["tgt_ok::test_ok"] == "passed"
-    assert outcomes["tgt_bad::<build>"] == "error"
+    assert timed_out is False and outcomes is None
+    assert "suite reported an error" in cap["text"]
 
 
 def test_cargo_suite_workspace_crash_after_passing_test_emits_error():
@@ -163,12 +173,15 @@ def test_cargo_suite_workspace_crash_after_passing_test_emits_error():
         def execute(self, _cmd, **_kwargs):
             return SimpleNamespace(returncode=101, stdout="test a::t1 ... ok\nerror: could not compile `b`\n")
 
-    suite = ReproEval(CargoSuite())
-    outcomes, timed_out, _cap = suite.run_all(Env(), "/repo", 30, _DummyCap(), "1")
+    raw_outcomes, _n, raw_err, raw_to = CargoSuite().run_tests(Env(), "/repo", None, [], 30, "1")
+    assert raw_to is False and raw_err is True
+    assert raw_outcomes["a::t1"] == "passed"
+    assert any(v == "error" for v in raw_outcomes.values())
 
-    assert timed_out is False
-    assert outcomes["a::t1"] == "passed"
-    assert any(v == "error" for v in outcomes.values())
+    suite = ReproEval(CargoSuite())
+    outcomes, timed_out, cap = suite.run_all(Env(), "/repo", 30, _DummyCap(), "1")
+    assert timed_out is False and outcomes is None
+    assert "suite reported an error" in cap["text"]
 
 
 def test_cargo_snapshot_suite_crash_after_passing_test_emits_error():
@@ -180,11 +193,16 @@ def test_cargo_snapshot_suite_crash_after_passing_test_emits_error():
         def execute(self, _cmd, **_kwargs):
             return SimpleNamespace(returncode=101, stdout="test rules::foo::case1 ... ok\nfatal runtime error: abort\n")
 
+    raw_outcomes, _n, raw_err, raw_to = CargoSnapshotSuite().run_tests(
+        Env(), "/repo", [("crates/ruff_linter", "rules::foo::", None)], ["rules::foo::"], 30, "1"
+    )
+    assert raw_to is False and raw_err is True
+    assert raw_outcomes["rules::foo::case1"] == "passed"
+    assert any(v == "error" for v in raw_outcomes.values())
+
     suite = ReproEval(CargoSnapshotSuite())
-    outcomes, timed_out, _cap = suite.run_selected(
+    outcomes, timed_out, cap = suite.run_selected(
         Env(), "/repo", [("crates/ruff_linter", "rules::foo::", None)], ["rules::foo::"], 30, _DummyCap(), "1"
     )
-
-    assert timed_out is False
-    assert outcomes["rules::foo::case1"] == "passed"
-    assert any(v == "error" for v in outcomes.values())
+    assert timed_out is False and outcomes is None
+    assert "suite reported an error" in cap["text"]

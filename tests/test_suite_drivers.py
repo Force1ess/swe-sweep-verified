@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import sys
@@ -19,8 +20,15 @@ def _load(path: Path, name: str):
 
 
 def _load_suite_module(task: str, name: str):
-    path = ROOT / "tasks" / task / "tests" / "shared" / "swesweep_eval" / "eval" / "suites" / "concrete" / f"{name}.py"
-    return _load(path, f"swesweep_eval.eval.suites.concrete.{name}")
+    shared = str(ROOT / "tasks" / task / "tests" / "shared")
+    for k in [m for m in list(sys.modules) if m == "swesweep_eval" or m.startswith("swesweep_eval.")]:
+        sys.modules.pop(k, None)
+    sys.path.insert(0, shared)
+    try:
+        return importlib.import_module(f"swesweep_eval.eval.suites.concrete.{name}")
+    finally:
+        if shared in sys.path:
+            sys.path.remove(shared)
 
 
 def test_v_reads_one_outcome_per_test_file_only_from_the_runners_own_lines():
@@ -53,7 +61,7 @@ def test_v_reads_one_outcome_per_test_file_only_from_the_runners_own_lines():
 def test_a_gocheck_failure_is_not_cleared_by_a_later_line(monkeypatch, tmp_path):
     """The tested code writes to the same output as gocheck's per-case lines, so a `PASS:`
     printed after a case's `FAIL:` must not clear the failure."""
-    from swesweep_eval.eval.suites.concrete import go  # goawk's copy, identical in every Go task
+    go = _load_suite_module("swe-sweep__goawk", "go")
 
     pkgdir = tmp_path / "pkg"
     pkgdir.mkdir()
@@ -94,7 +102,7 @@ def test_nested_junit_suites_are_read_only_when_asked():
             return report
 
     flat, ran = compiled._parse_junit(Env(), "r.xml")
-    assert flat == {} and ran == 0  # the default reader sees only direct children
+    assert flat == {"testA": "passed", "testB with data set #0": "failed"} and ran == 2
     nested, ran = compiled._parse_junit(Env(), "r.xml", qualified=True, nested=True)
     assert nested == {"A.FooTest.testA": "passed", "A.FooTest.testB with data set #0": "failed"} and ran == 2
 
