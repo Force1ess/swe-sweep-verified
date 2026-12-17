@@ -175,6 +175,7 @@ class GoSuite(FullSuite):
                 output.append(r.stdout)
                 returncode = max(returncode, r.returncode)
                 seen = 0
+                pkg_failed = False
                 for line in r.stdout.splitlines():
                     if not line.startswith("{"):
                         continue  # a build error is printed as plain text, not as an event
@@ -186,6 +187,8 @@ class GoSuite(FullSuite):
                     action = ev.get("Action")
                     if name and action in ("pass", "fail", "skip"):
                         seen += 1
+                        if action == "fail":
+                            pkg_failed = True
                         prefix = ev.get("Package", pkg) if recursive else pkg
                         outcomes[prefix + "::" + name] = {
                             "pass": "passed", "fail": "failed", "skip": "skipped",
@@ -194,13 +197,18 @@ class GoSuite(FullSuite):
                     if recursive and action == "output" and ev.get("Package") in check_pkgs:
                         m = _GOCHECK_CASE_RE.match(ev.get("Output", ""))
                         if m:
+                            seen += 1
+                            st = _GOCHECK_CASE_STATUS[m.group(1)]
+                            if st == "failed":
+                                pkg_failed = True
                             # Tested code shares this stream, so a later line never clears a failure already reported.
                             key = "%s::%s.%s" % (ev["Package"], m.group(2), m.group(3))
                             if outcomes.get(key) != "failed":
-                                outcomes[key] = _GOCHECK_CASE_STATUS[m.group(1)]
-                if r.returncode != 0 and seen == 0:
+                                outcomes[key] = st
+                if r.returncode != 0 and not pkg_failed:
                     error = True
-        n = len([o for o in outcomes.values() if o != "skipped"])
+                    outcomes[pkg + ("::<build>" if seen == 0 else "::<runner>")] = "error"
+        n = len([o for o in outcomes.values() if o not in ("skipped", "error")])
         return outcomes, n, error, False, commands, returncode, "\n".join(output)
 
     def run_tests(self, env, repo, files, names, timeout, jobs):
@@ -213,7 +221,7 @@ class GoSuite(FullSuite):
     def run_all(self, env, repo, timeout, cap, jobs):
         outcomes, _n, error, timed_out, commands, returncode, output = self._run(
             env, repo, self.eval_roots, [], timeout, recursive=True)
-        if error and not outcomes:
+        if error and not any(v != "error" for v in outcomes.values()):
             outcomes = None
         return outcomes, timed_out, self._capture(commands, returncode, output, cap)
 

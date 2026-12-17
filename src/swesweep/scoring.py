@@ -125,6 +125,8 @@ def score_paths(roots: Sequence[Path]) -> dict[str, Any]:
     for name in sorted(per_task):
         trials = per_task[name]
         totals = [_bug_count(trial["n_subtasks"], task=name, field="n_subtasks") for trial in trials]
+        if any(total <= 0 for total in totals):
+            raise ValueError(f"{name}: graded trial has n_subtasks <= 0 ({totals}); cannot aggregate denominator")
         if len(set(totals)) != 1:
             raise ValueError(
                 f"{name}: inconsistent n_subtasks {sorted(set(totals))}; score different task definitions separately"
