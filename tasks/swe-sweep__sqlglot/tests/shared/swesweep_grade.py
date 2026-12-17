@@ -698,45 +698,48 @@ def _run_hidden_tests(
     output = None
     test_patch = tests_dir / SUBTASKS_DIRNAME / sid / "test.patch"
     test_diff = test_patch.read_text(errors="surrogateescape")
-    files, names = suite.targets(test_diff, env=env)
-    result["targeted"] = names
     applied, apply_error = repo.apply_patch(str(test_patch))
     result["test_applied"] = applied
     if not applied:
         result["detail"]["error"] = (
             "hidden test patch did not apply: " + apply_error.strip()[:200]
         )
-    elif not files:
-        result["detail"]["error"] = suite.no_targets
     else:
-        drop_bytecode_caches(env, config.repo)
+        # Discover targets AFTER applying the hidden test patch so env-inspecting
+        # suites (CTestSourceOwnerSuite, Z3UnitSuite, etc.) see newly added tests.
+        files, names = suite.targets(test_diff, env=env)
+        result["targeted"] = names
+        if not files:
+            result["detail"]["error"] = suite.no_targets
+        else:
+            drop_bytecode_caches(env, config.repo)
+            if config.needs_build:
+                prepare_incremental_build(repo, suite, [test_diff])
+                if getattr(config, "rebuild_hidden_tests", False):
+                    # Compiled hidden tests (tarantool's C unit tests, luatest .so modules) need a rebuild after the test patch.
+                    # Off by default: for other tasks it is a per-subtask build cost with no effect.
+                    built, build_error, build_output = _build(repo, config, jobs)
+                    result["detail"]["hidden_build_output"] = build_output[-20000:]
+                    if not built:
+                        result["detail"]["error"] = (
+                            "build failed after hidden test patch: " + build_error[-1500:]
+                        )
+            if "error" not in result["detail"]:
+                output = _run_targets(
+                    env,
+                    suite,
+                    config,
+                    files,
+                    names,
+                    capture,
+                    jobs,
+                    result,
+                    f2p=f2p,
+                    checked=_CHECKED_FOR.get(sid, frozenset()),
+                )
+        repo.restore_files(touched_files(test_diff))
         if config.needs_build:
-            prepare_incremental_build(repo, suite, [test_diff])
-            if getattr(config, "rebuild_hidden_tests", False):
-                # Compiled hidden tests (tarantool's C unit tests, luatest .so modules) need a rebuild after the test patch.
-                # Off by default: for other tasks it is a per-subtask build cost with no effect.
-                built, build_error, build_output = _build(repo, config, jobs)
-                result["detail"]["hidden_build_output"] = build_output[-20000:]
-                if not built:
-                    result["detail"]["error"] = (
-                        "build failed after hidden test patch: " + build_error[-1500:]
-                    )
-        if "error" not in result["detail"]:
-            output = _run_targets(
-                env,
-                suite,
-                config,
-                files,
-                names,
-                capture,
-                jobs,
-                result,
-                f2p=f2p,
-                checked=_CHECKED_FOR.get(sid, frozenset()),
-            )
-    repo.restore_files(touched_files(test_diff))
-    if config.needs_build:
-        refresh_build_graph(repo, suite)
+            refresh_build_graph(repo, suite)
     result["duration_s"] = round(time.monotonic() - started, 3)
     return result, output
 
@@ -830,12 +833,10 @@ def _grade_on_gold(
         if restored.returncode != 0:
             raise RuntimeError(f"cannot restore {snapshot}: {restored.stdout[-300:]}")
     test_patch = tests_dir / SUBTASKS_DIRNAME / sid / "test.patch"
-    files, names = suite.targets(
-        test_patch.read_text(errors="surrogateescape"), env=env
-    )
-    result["targeted"] = names
+    test_diff = test_patch.read_text(errors="surrogateescape")
     gold = tests_dir / ORACLE_DIRNAME / f"{sid}.patch"
     error = ""
+    files, names = [], []
     applied, apply_error = repo.apply_patch(str(test_patch))
     result["test_applied"] = applied
     if not applied:
@@ -850,13 +851,15 @@ def _grade_on_gold(
                 + apply_error.strip()[:200]
             )
     if not error:
+        files, names = suite.targets(test_diff, env=env)
+        result["targeted"] = names
         drop_bytecode_caches(env, config.repo)
     if not error and config.needs_build:
         prepare_incremental_build(
             repo,
             suite,
             [
-                test_patch.read_text(errors="surrogateescape"),
+                test_diff,
                 gold.read_text(errors="surrogateescape"),
             ],
         )
@@ -1031,7 +1034,7 @@ def verdict_to_result(
                     "report every staged subtask"
                 )
             sub_results.append(_subtask_result(subtask, per[subtask["id"]]))
-    n_subtasks = len(sub_results)
+    n_subtasks = len(subtasks)
     n_resolved = sum(1 for s in sub_results if s["resolved"])
     visible_ok = False if error else bool(verdict.get("visible_ok", True))
     score = 0.0 if (not visible_ok or n_subtasks == 0) else n_resolved / n_subtasks

@@ -55,24 +55,81 @@ def is_test_file(path, test_dirs=(), source_files=()):
             or base == "conftest.py")
 
 
-def _diff_file_path(header):
-    """Decode Git's C-quoted header bytes, then strip its a/ or b/ prefix."""
-    if header.startswith('"'):
-        end = header.rfind('"')
+_DIFF_GIT_HEADER_RE = re.compile(r"^diff --git (.+)$", re.M)
+_RENAME_COPY_RE = re.compile(r"^(?:rename|copy) (?:from|to) (.+)$", re.M)
+
+
+def _unquote_git_path(token):
+    """Decode Git's C-quoted path token or return the plain path token."""
+    if token.startswith('"'):
+        end = token.rfind('"')
         if end <= 0:
             return None
         try:
-            raw = header[1:end].encode("utf-8", errors="surrogateescape")
-            path = codecs.escape_decode(raw)[0].decode("utf-8", errors="surrogateescape")
+            raw = token[1:end].encode("utf-8", errors="surrogateescape")
+            return codecs.escape_decode(raw)[0].decode("utf-8", errors="surrogateescape")
         except ValueError:
             return None
-    else:
-        path = header.split("\t", 1)[0]
+    return token.split("\t", 1)[0]
+
+
+def _diff_file_path(header):
+    """Decode Git's C-quoted header bytes, then strip its a/ or b/ prefix."""
+    path = _unquote_git_path(header)
+    if path is None:
+        return None
     return path[2:] if path.startswith(("a/", "b/")) else None
+
+
+def _parse_diff_git_pair(rest):
+    """Extract repo-relative (a_path, b_path) from the payload after `diff --git `."""
+    tokens = []
+    i = 0
+    n = len(rest)
+    if rest.startswith('"') or ' "b/' in rest:
+        while i < n and len(tokens) < 2:
+            while i < n and rest[i] == " ":
+                i += 1
+            if i >= n:
+                break
+            if rest[i] == '"':
+                j = i + 1
+                while j < n:
+                    if rest[j] == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if rest[j] == '"':
+                        j += 1
+                        break
+                    j += 1
+                tokens.append(rest[i:j])
+                i = j
+            else:
+                j = rest.find(" ", i)
+                if j == -1:
+                    j = n
+                tokens.append(rest[i:j])
+                i = j
+    else:
+        sep = rest.find(" b/")
+        if sep != -1:
+            tokens = [rest[:sep], rest[sep + 1 :]]
+    paths = []
+    for tok in tokens:
+        p = _diff_file_path(tok)
+        if p is not None:
+            paths.append(p)
+    return paths
 
 
 def touched_files(diff):
     files = {_diff_file_path(match.group(1)) for match in ANYFILE_RE.finditer(diff)}
+    for match in _DIFF_GIT_HEADER_RE.finditer(diff):
+        files.update(_parse_diff_git_pair(match.group(1)))
+    for match in _RENAME_COPY_RE.finditer(diff):
+        p = _unquote_git_path(match.group(1))
+        if p:
+            files.add(p)
     return sorted(path for path in files if path is not None)
 
 
