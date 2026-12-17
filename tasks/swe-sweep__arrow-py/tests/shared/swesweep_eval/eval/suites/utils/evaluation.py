@@ -88,6 +88,14 @@ def junit_outcome(testcase):
     return "passed"
 
 
+def record_outcome(outcomes, key, outcome):
+    """Combine ordinary observations of one identity without hiding a non-pass."""
+    priority = {"passed": 0, "skipped": 1, "failed": 2, "error": 3}
+    previous = outcomes.get(key)
+    if previous is None or priority[outcome] > priority[previous]:
+        outcomes[key] = outcome
+
+
 def parse_junit(env, xml):
     outcomes = {}
     if not env.exists(xml):
@@ -98,7 +106,7 @@ def parse_junit(env, xml):
         for tc in suite.findall("testcase"):
             key = (tc.get("classname", "") + "::" + tc.get("name", "")).strip(":")
             outcome = junit_outcome(tc)
-            outcomes[key] = outcome
+            record_outcome(outcomes, key, outcome)
     return outcomes
 
 
